@@ -26,11 +26,33 @@ export function LandingPage() {
   const [prompt, setPrompt] = useState("");
   const [featured, setFeatured] = useState<Restaurant[]>([]);
   const [stats, setStats] = useState<{ restaurants: number; dishes: number; cities: number } | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   useEffect(() => {
-    void api.meta().then((m) =>
-      setStats({ restaurants: m.restaurant_count, dishes: m.dish_count, cities: m.cities.length })
-    );
+    void api
+      .meta()
+      .then((m) => {
+        if (
+          !m ||
+          !Array.isArray(m.cities) ||
+          typeof m.restaurant_count !== "number" ||
+          typeof m.dish_count !== "number"
+        ) {
+          throw new Error("Catalog metadata response is incomplete.");
+        }
+        setStats({
+          restaurants: m.restaurant_count,
+          dishes: m.dish_count,
+          cities: m.cities.length,
+        });
+        setStatsError(null);
+      })
+      .catch((err: unknown) => {
+        setStats(null);
+        setStatsError(
+          err instanceof Error ? err.message : "Could not load catalog statistics."
+        );
+      });
     void api
       .searchRestaurants({ city: user?.profile.city ?? "Bengaluru", open_only: true, limit: 3, sort_by: "rating" })
       .then((res) => setFeatured(res.restaurants))
@@ -133,6 +155,11 @@ export function LandingPage() {
                   <p className="text-xs text-[#5C6660]">Remote MCP tools</p>
                 </div>
               </div>
+            )}
+            {statsError && (
+              <p role="alert" className="pt-4 text-sm text-[#8A1C13]">
+                Catalog statistics unavailable: {statsError}
+              </p>
             )}
           </div>
 
